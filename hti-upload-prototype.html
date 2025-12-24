@@ -1,0 +1,924 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>HTI 数据上传流程 - 可点击交互原型</title>
+  <style>
+    :root{
+      --bg:#0b1020;
+      --panel:#111a33;
+      --card:#0f1730;
+      --text:#e8ecff;
+      --muted:#a9b2d6;
+      --line:rgba(232,236,255,.18);
+      --accent:#7aa7ff;
+      --good:#49d17a;
+      --warn:#ffcc66;
+      --bad:#ff6b6b;
+    }
+    *{box-sizing:border-box}
+    body{
+      margin:0;
+      font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, "PingFang SC","Microsoft YaHei", Arial, sans-serif;
+      background: radial-gradient(1200px 700px at 20% 0%, rgba(122,167,255,.18), transparent 60%),
+                  radial-gradient(1000px 600px at 80% 10%, rgba(73,209,122,.10), transparent 55%),
+                  var(--bg);
+      color:var(--text);
+    }
+    header{
+      padding:24px 22px 10px;
+      max-width:1200px;
+      margin:0 auto;
+    }
+    h1{ margin:0 0 8px 0; font-size:22px; letter-spacing:.2px; }
+    .sub{ color:var(--muted); line-height:1.6; font-size:13px; }
+
+    .wrap{
+      max-width:1200px;
+      margin:0 auto;
+      padding:12px 22px 26px;
+      display:grid;
+      grid-template-columns: 1.2fr .8fr;
+      gap:16px;
+    }
+    .panel{
+      background: linear-gradient(180deg, rgba(17,26,51,.92), rgba(17,26,51,.72));
+      border:1px solid var(--line);
+      border-radius:18px;
+      box-shadow: 0 10px 30px rgba(0,0,0,.35);
+      overflow:hidden;
+    }
+    .panel .hd{
+      padding:14px 16px;
+      border-bottom:1px solid var(--line);
+      display:flex;
+      align-items:center;
+      justify-content:space-between;
+      gap:12px;
+    }
+    .panel .hd .title{
+      font-weight:700;
+      font-size:14px;
+      letter-spacing:.2px;
+    }
+    .pill{
+      display:inline-flex;
+      align-items:center;
+      gap:8px;
+      padding:6px 10px;
+      background: rgba(122,167,255,.12);
+      border:1px solid rgba(122,167,255,.22);
+      border-radius:999px;
+      font-size:12px;
+      color: var(--text);
+      white-space:nowrap;
+    }
+    .pill b{color:var(--accent)}
+    .content{ padding:14px 16px 16px; }
+
+    /* right side */
+    .steps{ display:flex; flex-direction:column; gap:12px; }
+    .card{
+      background: rgba(15,23,48,.75);
+      border:1px solid var(--line);
+      border-radius:16px;
+      padding:12px 12px 10px;
+    }
+    .card h3{
+      margin:0 0 6px 0;
+      font-size:13px;
+      display:flex;
+      align-items:center;
+      justify-content:space-between;
+      gap:10px;
+    }
+    .tag{
+      font-size:11px;
+      padding:3px 8px;
+      border-radius:999px;
+      border:1px solid var(--line);
+      color:var(--muted);
+      background: rgba(232,236,255,.06);
+      white-space:nowrap;
+    }
+    .kv{
+      margin:0;
+      color:var(--muted);
+      font-size:12px;
+      line-height:1.65;
+    }
+    .kv b{ color: var(--text); font-weight:700; }
+
+    code{
+      background: rgba(232,236,255,.06);
+      border:1px solid rgba(232,236,255,.14);
+      padding:2px 6px;
+      border-radius:8px;
+      color: var(--text);
+    }
+
+    /* SVG */
+    .svgBox{ width:100%; overflow:auto; padding-bottom:6px; }
+    svg{ width:100%; min-width:920px; height:auto; }
+    .node{
+      fill: rgba(15,23,48,.78);
+      stroke: rgba(232,236,255,.22);
+      stroke-width:1.2;
+      rx:14; ry:14;
+      filter: drop-shadow(0 10px 16px rgba(0,0,0,.22));
+    }
+    .nodeTitle{ font-size:13px; font-weight:700; fill: var(--text); }
+    .nodeText{ font-size:12px; fill: var(--muted); }
+
+    .lane{
+      fill: rgba(255,255,255,.03);
+      stroke: rgba(232,236,255,.14);
+      stroke-width:1;
+      rx:18; ry:18;
+    }
+    .laneTitle{
+      font-size:12px;
+      fill: rgba(232,236,255,.85);
+      font-weight:700;
+    }
+    .arrow{
+      stroke: rgba(232,236,255,.35);
+      stroke-width:1.6;
+      fill:none;
+      marker-end:url(#arrow);
+    }
+    .diamond{
+      fill: rgba(122,167,255,.10);
+      stroke: rgba(122,167,255,.35);
+      stroke-width:1.4;
+      filter: drop-shadow(0 10px 16px rgba(0,0,0,.18));
+    }
+
+    /* clickable hover */
+    [data-node]{
+      cursor: pointer;
+      transition: transform .12s ease, filter .12s ease, opacity .12s ease;
+      transform-origin: center;
+    }
+    [data-node]:hover{
+      transform: translateY(-1px) scale(1.01);
+      filter: drop-shadow(0 14px 18px rgba(0,0,0,.32));
+    }
+    .hint{
+      margin-top:10px;
+      font-size:12px;
+      color:var(--muted);
+      display:flex;
+      gap:10px;
+      flex-wrap:wrap;
+      align-items:center;
+    }
+    .kbd{
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+      font-size:11px;
+      border:1px solid rgba(232,236,255,.18);
+      background: rgba(232,236,255,.06);
+      padding:2px 6px;
+      border-radius:8px;
+      color:var(--text);
+    }
+
+    /* Modal */
+    .overlay{
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,.55);
+      display:none;
+      align-items:center;
+      justify-content:center;
+      padding:18px;
+      z-index: 999;
+    }
+    .overlay.show{ display:flex; }
+    .modal{
+      width: min(980px, 100%);
+      max-height: min(85vh, 760px);
+      overflow: auto;
+      background: linear-gradient(180deg, rgba(17,26,51,.98), rgba(17,26,51,.90));
+      border: 1px solid rgba(232,236,255,.20);
+      border-radius: 18px;
+      box-shadow: 0 20px 60px rgba(0,0,0,.55);
+    }
+    .modalHd{
+      position: sticky;
+      top: 0;
+      background: rgba(17,26,51,.96);
+      backdrop-filter: blur(10px);
+      border-bottom: 1px solid rgba(232,236,255,.16);
+      padding: 14px 16px;
+      display:flex;
+      align-items:flex-start;
+      justify-content:space-between;
+      gap: 12px;
+      z-index: 2;
+    }
+    .modalTitle{
+      font-weight:800;
+      font-size:14px;
+      margin:0;
+      letter-spacing:.2px;
+    }
+    .modalSub{
+      margin-top:4px;
+      font-size:12px;
+      color:var(--muted);
+      line-height:1.55;
+    }
+    .closeBtn{
+      border:1px solid rgba(232,236,255,.22);
+      background: rgba(232,236,255,.06);
+      color: var(--text);
+      padding: 8px 10px;
+      border-radius: 12px;
+      cursor:pointer;
+      font-size:12px;
+      white-space:nowrap;
+    }
+    .closeBtn:hover{ border-color: rgba(122,167,255,.45); }
+    .modalBody{ padding: 14px 16px 18px; }
+
+    .grid{
+      display:grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+    .box{
+      border:1px solid rgba(232,236,255,.16);
+      background: rgba(15,23,48,.60);
+      border-radius: 16px;
+      padding: 12px 12px 10px;
+    }
+    .box h4{
+      margin:0 0 8px 0;
+      font-size:13px;
+      display:flex;
+      align-items:center;
+      justify-content:space-between;
+      gap:10px;
+    }
+    .box p, .box li{
+      margin:0;
+      color:var(--muted);
+      font-size:12px;
+      line-height:1.7;
+    }
+    .box ul{
+      margin: 0;
+      padding-left: 16px;
+      display:flex;
+      flex-direction:column;
+      gap:6px;
+    }
+    .badge{
+      font-size:11px;
+      padding:3px 8px;
+      border-radius:999px;
+      border:1px solid rgba(232,236,255,.18);
+      color:var(--muted);
+      background: rgba(232,236,255,.06);
+      white-space:nowrap;
+    }
+    .hr{
+      height:1px;
+      background: rgba(232,236,255,.14);
+      margin: 12px 0;
+    }
+    .toast{
+      margin-top: 10px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .btnRow{
+      display:flex;
+      gap:10px;
+      flex-wrap:wrap;
+      margin-top: 10px;
+    }
+    .miniBtn{
+      border:1px solid rgba(232,236,255,.18);
+      background: rgba(232,236,255,.06);
+      color: var(--text);
+      padding: 7px 10px;
+      border-radius: 12px;
+      cursor:pointer;
+      font-size:12px;
+    }
+    .miniBtn:hover{ border-color: rgba(122,167,255,.45); }
+
+    /* highlight */
+    .is-dim{ opacity:.28; }
+    .is-active{
+      outline: 2px solid rgba(122,167,255,.55);
+      outline-offset: 4px;
+      border-radius: 16px;
+    }
+
+    @media (max-width: 1020px){
+      .wrap{ grid-template-columns: 1fr; }
+      svg{ min-width: 980px; }
+      .grid{ grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>HTI 数据上传流程（可点击交互原型）</h1>
+    <div class="sub">
+      点击流程图节点查看：<code>文件命名</code>、<code>字段清单</code>、<code>落地目录</code>、<code>解析规则</code>、<code>失败重试策略</code>。
+      快捷键：<span class="kbd">ESC</span> 关闭弹窗。
+    </div>
+  </header>
+
+  <section class="wrap">
+    <!-- Left -->
+    <div class="panel">
+      <div class="hd">
+        <div class="title">流程图（点击节点查看详情）</div>
+        <div class="pill">调度周期：<b>60s</b></div>
+      </div>
+      <div class="content">
+        <div class="svgBox">
+          <svg viewBox="0 0 1120 560" role="img" aria-label="HTI 数据上传流程图">
+            <defs>
+              <marker id="arrow" markerWidth="10" markerHeight="10" refX="9" refY="3" orient="auto">
+                <path d="M0,0 L9,3 L0,6 Z" fill="rgba(232,236,255,.45)"></path>
+              </marker>
+            </defs>
+
+            <!-- Lanes -->
+            <rect class="lane" x="20" y="20" width="1080" height="140"></rect>
+            <text class="laneTitle" x="36" y="44">OPS 本地侧（收集文件 → Local目录）</text>
+
+            <rect class="lane" x="20" y="180" width="1080" height="130"></rect>
+            <text class="laneTitle" x="36" y="204">数据打包脚本（每60s扫描Local，新增/MD5变更则重打包）</text>
+
+            <rect class="lane" x="20" y="330" width="1080" height="100"></rect>
+            <text class="laneTitle" x="36" y="354">上传脚本（每60s，包MD5变更则上传到Wind.SFTP）</text>
+
+            <rect class="lane" x="20" y="450" width="1080" height="90"></rect>
+            <text class="laneTitle" x="36" y="474">Wind侧（SFTP每60s同步到AMS并触发解析）</text>
+
+            <!-- OPS nodes (clickable groups) -->
+            <g data-node="ctm_stock">
+              <rect class="node" x="50" y="60" width="210" height="78"></rect>
+              <text class="nodeTitle" x="64" y="84">CTM 股票交易</text>
+              <text class="nodeText" x="64" y="106">下载 → 保存到Local目录</text>
+            </g>
+
+            <g data-node="trader_mail_trades">
+              <rect class="node" x="285" y="60" width="250" height="78"></rect>
+              <text class="nodeTitle" x="299" y="84">交易员邮件：债券/换汇/定存</text>
+              <text class="nodeText" x="299" y="106">提取交易 → 保存到Local目录</text>
+            </g>
+
+            <g data-node="custodian_tminus1_subred">
+              <rect class="node" x="560" y="60" width="240" height="78"></rect>
+              <text class="nodeTitle" x="574" y="84">托管邮件：T-1 申赎文件</text>
+              <text class="nodeText" x="574" y="106">保存到Local目录</text>
+            </g>
+
+            <!-- This is the requested example: custodian valuation -->
+            <g data-node="custodian_valuation_fx">
+              <rect class="node" x="825" y="60" width="245" height="78"></rect>
+              <text class="nodeTitle" x="839" y="84">托管邮件：换汇/估值文件</text>
+              <text class="nodeText" x="839" y="106">自动换汇交易文件、估值文件</text>
+              <text class="nodeText" x="839" y="124">保存到Local目录</text>
+            </g>
+
+            <!-- Pack nodes -->
+            <g data-node="pack_scan_local">
+              <rect class="node" x="110" y="225" width="260" height="70"></rect>
+              <text class="nodeTitle" x="124" y="250">扫描 Local 目录</text>
+              <text class="nodeText" x="124" y="272">收集候选：估值/交易 文件</text>
+            </g>
+
+            <g data-node="pack_diff_decision">
+              <polygon class="diamond" points="470,225 560,260 470,295 380,260"></polygon>
+              <text class="nodeTitle" x="424" y="258">新增或MD5变更？</text>
+            </g>
+
+            <g data-node="pack_rebuild">
+              <rect class="node" x="620" y="225" width="240" height="70"></rect>
+              <text class="nodeTitle" x="634" y="250">重新打包</text>
+              <text class="nodeText" x="634" y="272">输出：估值数据包、交易数据包</text>
+            </g>
+
+            <g data-node="pack_skip">
+              <rect class="node" x="880" y="225" width="190" height="70"></rect>
+              <text class="nodeTitle" x="894" y="250">不打包</text>
+              <text class="nodeText" x="894" y="272">保持现有数据包</text>
+            </g>
+
+            <!-- Upload nodes -->
+            <g data-node="upload_md5_decision">
+              <polygon class="diamond" points="320,345 410,380 320,415 230,380"></polygon>
+              <text class="nodeTitle" x="270" y="378">包MD5变更？</text>
+            </g>
+
+            <g data-node="upload_to_sftp">
+              <rect class="node" x="470" y="345" width="250" height="70"></rect>
+              <text class="nodeTitle" x="484" y="370">上传到 Wind.SFTP</text>
+              <text class="nodeText" x="484" y="392">MD5变更才重传</text>
+            </g>
+
+            <g data-node="upload_skip">
+              <rect class="node" x="750" y="345" width="190" height="70"></rect>
+              <text class="nodeTitle" x="764" y="370">不上传</text>
+              <text class="nodeText" x="764" y="392">无变更则跳过</text>
+            </g>
+
+            <!-- Wind nodes -->
+            <g data-node="wind_sftp_to_ams">
+              <rect class="node" x="230" y="475" width="280" height="56"></rect>
+              <text class="nodeTitle" x="244" y="498">Wind.SFTP → AMS（60s）</text>
+              <text class="nodeText" x="244" y="518">同步/推送文件到AMS</text>
+            </g>
+
+            <g data-node="ams_ingest">
+              <rect class="node" x="560" y="475" width="330" height="56"></rect>
+              <text class="nodeTitle" x="574" y="498">AMS 接收并解析入库</text>
+              <text class="nodeText" x="574" y="518">触发后续清洗/核对/估值处理</text>
+            </g>
+
+            <!-- Arrows -->
+            <path class="arrow" d="M155,138 C170,170 185,195 220,225"></path>
+            <path class="arrow" d="M410,138 C390,170 340,195 300,225"></path>
+            <path class="arrow" d="M680,138 C640,170 520,195 370,225"></path>
+            <path class="arrow" d="M950,138 C900,170 720,195 370,235"></path>
+
+            <path class="arrow" d="M370,260 L380,260"></path>
+            <path class="arrow" d="M560,260 L620,260"></path>
+            <path class="arrow" d="M470,295 C520,320 610,325 720,345"></path>
+            <path class="arrow" d="M470,225 C560,210 720,205 880,245"></path>
+
+            <path class="arrow" d="M740,295 C660,330 520,340 410,370"></path>
+            <path class="arrow" d="M975,295 C860,330 580,340 410,372"></path>
+
+            <path class="arrow" d="M410,380 L470,380"></path>
+            <path class="arrow" d="M320,415 C360,440 420,455 470,475"></path>
+            <path class="arrow" d="M720,380 L750,380"></path>
+            <path class="arrow" d="M845,415 C760,445 650,458 560,490"></path>
+
+            <path class="arrow" d="M510,503 L560,503"></path>
+          </svg>
+        </div>
+
+        <div class="hint">
+          <span>提示：点击任何节点打开详情</span>
+          <span>关闭：<span class="kbd">ESC</span> / 点击遮罩 / 右上角按钮</span>
+          <span>额外：Modal 内可一键复制"示例模板"</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Right -->
+    <div class="panel">
+      <div class="hd">
+        <div class="title">节点详情（右侧快速说明）</div>
+        <div class="pill">重点：<b>MD5</b> 幂等 & <b>60s</b> 轮询</div>
+      </div>
+      <div class="content">
+        <div class="steps">
+          <div class="card">
+            <h3>最常点的节点 <span class="tag">建议先补齐口径</span></h3>
+            <p class="kv">
+              <b>托管估值文件：</b>文件命名、字段清单、落地目录、解析规则、失败重试策略（已做完整示例）<br/>
+              <b>打包/上传：</b>MD5计算范围、包内文件排序、压缩格式、重试与告警
+            </p>
+          </div>
+
+          <div class="card">
+            <h3>"标准化模板"建议 <span class="tag">便于SOP</span></h3>
+            <p class="kv">
+              每个节点建议统一输出：<br/>
+              1) <b>输入</b>（来源/触发/频率） 2) <b>落地</b>（目录/命名/权限）<br/>
+              3) <b>校验</b>（MD5/行数/控制总额） 4) <b>解析</b>（字段映射/异常处理）<br/>
+              5) <b>失败策略</b>（重试/补偿/告警/人工介入）
+            </p>
+          </div>
+
+          <div class="card">
+            <h3>可运维增强点 <span class="tag">可选</span></h3>
+            <p class="kv">
+              <b>入库幂等：</b><code>PackageId + MD5</code> 或 <code>FileName + MD5</code><br/>
+              <b>审计：</b>每次轮询写入日志（扫描/打包/上传/同步结果）<br/>
+              <b>告警：</b>连续N次失败、或超过阈值延迟则通知
+            </p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Modal -->
+  <div class="overlay" id="overlay" aria-hidden="true">
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+      <div class="modalHd">
+        <div>
+          <div class="modalTitle" id="modalTitle">节点详情</div>
+          <div class="modalSub" id="modalSub">点击节点后展示详细口径</div>
+        </div>
+        <button class="closeBtn" id="closeBtn">关闭（ESC）</button>
+      </div>
+      <div class="modalBody" id="modalBody"></div>
+    </div>
+  </div>
+
+  <script>
+    // ====== Data Model: 每个节点的"口径说明"在这里配置（可继续补齐）======
+    const NODE_DOCS = {
+      // --- Requested detailed example ---
+      custodian_valuation_fx: {
+        title: "托管邮件：换汇/估值文件（落地到Local目录）",
+        subtitle: "示例：点击该节点弹出"文件命名/字段清单/落地目录/解析规则/失败重试策略"。（可按托管行/产品继续拆分）",
+        sections: [
+          {
+            h: "文件类型与命名规则",
+            badge: "文件命名",
+            html: `
+              <ul>
+                <li><b>估值文件（Valuation）：</b>建议统一命名：<code>{Custodian}_{Portfolio}_{ValDate}_VALUATION.{ext}</code></li>
+                <li><b>自动换汇交易文件（Auto FX）：</b><code>{Custodian}_{Portfolio}_{TradeDate}_AUTO_FX.{ext}</code></li>
+                <li><b>邮件附件原始名：</b>保留原始文件名到元数据（便于追溯）</li>
+                <li><b>扩展名：</b>PDF/CSV/XLSX/TXT（按托管实际）</li>
+              </ul>
+              <div class="toast">说明：命名规则建议"托管+组合+日期+类型"，保证可排序、可检索、可追踪。</div>
+            `
+          },
+          {
+            h: "字段清单（建议最小集）",
+            badge: "字段清单",
+            html: `
+              <ul>
+                <li><b>估值文件：</b>ValuationDate、PortfolioID、SecurityID(ISIN/SEDOL/Ticker)、Quantity、Price、AccruedInterest、MarketValue、Currency、FXRate、CashBalance（按实际文件结构映射）</li>
+                <li><b>自动换汇交易：</b>TradeDate、BuyCcy、SellCcy、BuyAmount、SellAmount、FXRate、ValueDate、Counterparty/Agent、Reference</li>
+                <li><b>通用元数据：</b>SourceEmail、AttachmentName、ReceivedTime、LocalPath、FileMD5、IngestBatchId</li>
+              </ul>
+              <div class="toast">提示：字段清单可按"托管文件真实表头"做字段映射表（source_field → ams_field）。</div>
+            `
+          },
+          {
+            h: "落地目录（Local）",
+            badge: "落地目录",
+            html: `
+              <ul>
+                <li><b>目录建议：</b><code>Local/{Portfolio}/Custodian/{YYYYMMDD}/</code></li>
+                <li><b>分类：</b><code>.../VALUATION/</code>、<code>.../AUTO_FX/</code>、<code>.../SUBRED/</code>、<code>.../TRADES/</code></li>
+                <li><b>权限：</b>OPS可写；打包脚本只读；上传脚本只读</li>
+                <li><b>落地原则：</b>先落"原始文件（raw）"，再落"规范化副本（normalized）"</li>
+              </ul>
+            `
+          },
+          {
+            h: "解析与校验规则",
+            badge: "解析规则",
+            html: `
+              <ul>
+                <li><b>格式识别：</b>按扩展名/邮件主题/附件关键字识别类型（Valuation vs Auto FX）</li>
+                <li><b>内容校验：</b>校验估值日期=文件名日期；组合ID匹配；行数>0；关键字段非空</li>
+                <li><b>一致性校验（建议）：</b>估值文件的现金/市值合计与NAV对勾（容忍阈值可配置）</li>
+                <li><b>MD5策略：</b>对"原始文件字节流"计算MD5；规范化副本另算MD5用于后续追踪</li>
+                <li><b>解析失败处理：</b>落地到<code>Local/{Portfolio}/_ERROR/</code>并记录原因</li>
+              </ul>
+            `
+          },
+          {
+            h: "失败重试/补偿策略（建议SOP）",
+            badge: "失败策略",
+            html: `
+              <ul>
+                <li><b>邮件获取失败：</b>间隔60s重试；连续N次失败触发告警（邮件/IM）</li>
+                <li><b>附件落地失败：</b>写入失败队列；保留SourceEmail信息，支持手工重放</li>
+                <li><b>解析失败：</b>进入_ERROR目录；同一附件MD5不重复解析；支持人工修复后重新入列</li>
+                <li><b>重复文件：</b>以<code>FileMD5</code>判重；同MD5直接跳过（保持幂等）</li>
+                <li><b>追溯：</b>每次处理写审计日志：ReceivedTime/MD5/结果/耗时/错误码</li>
+              </ul>
+              <div class="toast">建议：失败策略要和"打包/上传"的MD5幂等联动，避免重复入库与重复触发。</div>
+            `
+          }
+        ]
+      },
+
+      // --- Others: 先提供可用模板（你后续可把真实口径补进去） ---
+      ctm_stock: {
+        title: "CTM 股票交易（OPS下载 → Local）",
+        subtitle: "可在此补齐：CTM导出格式、字段映射、TradeDate/SettleDate口径、对账关键字段。",
+        sections: [
+          { h:"文件命名", badge:"文件命名", html:`<ul><li>建议：<code>CTM_{Portfolio}_{TradeDate}_EQUITY_TRADES.csv</code></li></ul>` },
+          { h:"字段清单", badge:"字段清单", html:`<ul><li>TradeID、Side、Ticker、Qty、Price、TradeDate、SettleDate、Broker、Account...</li></ul>` },
+          { h:"落地目录", badge:"落地目录", html:`<ul><li><code>Local/{Portfolio}/CTM/{YYYYMMDD}/TRADES/</code></li></ul>` },
+          { h:"解析规则", badge:"解析规则", html:`<ul><li>校验：TradeDate一致、必填字段非空、Qty/Price为数值等。</li></ul>` },
+          { h:"失败策略", badge:"失败策略", html:`<ul><li>导出失败重试；字段缺失进入_ERROR；MD5判重。</li></ul>` }
+        ]
+      },
+
+      trader_mail_trades: {
+        title: "交易员邮件：债券/换汇/定存交易（OPS落地 → Local）",
+        subtitle: "可拆为 Bond Trades / Manual FX / Time Deposit 三类；每类维护独立字段映射与校验规则。",
+        sections: [
+          { h:"文件命名", badge:"文件命名", html:`<ul><li><code>TRADER_{Portfolio}_{TradeDate}_{Bond|FX|TD}.{ext}</code></li></ul>` },
+          { h:"字段清单", badge:"字段清单", html:`<ul><li>Bond: ISIN、Qty、Price、Accrued、SettleDate；FX: Buy/Sell、Amount、Rate；TD: Tenor、Rate、Maturity...</li></ul>` },
+          { h:"落地目录", badge:"落地目录", html:`<ul><li><code>Local/{Portfolio}/TRADER_MAIL/{YYYYMMDD}/</code></li></ul>` },
+          { h:"解析规则", badge:"解析规则", html:`<ul><li>按邮件主题/附件关键字分类；校验TradeDate/ValueDate；字段完整性。</li></ul>` },
+          { h:"失败策略", badge:"失败策略", html:`<ul><li>缺少附件/格式不符进入_ERROR；可人工补录后重放。</li></ul>` }
+        ]
+      },
+
+      custodian_tminus1_subred: {
+        title: "托管邮件：T-1 产品申赎文件（OPS落地 → Local）",
+        subtitle: "建议明确：SUB DD 与 PAY DD/MM/YY 的业务口径、T+N确认规则、差额容忍阈值。",
+        sections: [
+          { h:"文件命名", badge:"文件命名", html:`<ul><li><code>{Custodian}_{Portfolio}_{ValDate}_SUBRED_T-1.csv</code></li></ul>` },
+          { h:"字段清单", badge:"字段清单", html:`<ul><li>FundCode、TLX#、SUB_DD、PAY_DD/MM/YY、Units、Price、Consideration、AmtRec'd、FX...</li></ul>` },
+          { h:"落地目录", badge:"落地目录", html:`<ul><li><code>Local/{Portfolio}/Custodian/{YYYYMMDD}/SUBRED/</code></li></ul>` },
+          { h:"解析规则", badge:"解析规则", html:`<ul><li>按TLX#/FundCode聚合；校验日期逻辑；单位/金额精度处理。</li></ul>` },
+          { h:"失败策略", badge:"失败策略", html:`<ul><li>缺字段进入_ERROR；同TLX#重复文件以MD5判重。</li></ul>` }
+        ]
+      },
+
+      pack_scan_local: {
+        title: "数据打包脚本：扫描 Local 目录（每60s）",
+        subtitle: "关键：扫描范围、忽略规则、MD5计算对象、包内文件排序与压缩格式。",
+        sections: [
+          { h:"输入与范围", badge:"扫描范围", html:`<ul><li>扫描：<code>Local/**/{YYYYMMDD}/</code> 或最近N天</li><li>忽略：_ERROR、临时文件、未完成写入（可用.lock）</li></ul>` },
+          { h:"MD5策略", badge:"MD5", html:`<ul><li>对每个候选文件计算MD5</li><li>任一新增/变更 → 重新生成对应数据包</li></ul>` },
+          { h:"打包输出", badge:"输出", html:`<ul><li>估值包：VALUATION.zip</li><li>交易包：TRADES.zip</li><li>包内文件按文件名排序，保证稳定性</li></ul>` },
+          { h:"解析规则", badge:"规则", html:`<ul><li>建立清单manifest.json（文件名/MD5/大小/时间）</li></ul>` },
+          { h:"失败策略", badge:"失败", html:`<ul><li>打包失败重试；半成品包写到.tmp后原子rename</li></ul>` }
+        ]
+      },
+
+      pack_diff_decision: {
+        title: "打包策略判断：新增或MD5变更？",
+        subtitle: "若打包涉及的所有文件中任一新增或MD5变更，则重新打包；否则不打包。",
+        sections: [
+          { h:"判定输入", badge:"判定", html:`<ul><li>对比：当前扫描结果 vs 上一轮manifest</li></ul>` },
+          { h:"判定规则", badge:"规则", html:`<ul><li>新增文件 → 变更</li><li>同名文件MD5不同 → 变更</li><li>否则 → 无变更</li></ul>` },
+          { h:"输出", badge:"输出", html:`<ul><li>变更：触发重打包</li><li>无变更：跳过</li></ul>` },
+          { h:"注意点", badge:"注意", html:`<ul><li>避免"写入中"文件：用临时扩展名/锁文件</li></ul>` },
+          { h:"失败策略", badge:"失败", html:`<ul><li>manifest写入失败则回滚，避免误判</li></ul>` }
+        ]
+      },
+
+      pack_rebuild: {
+        title: "重新打包：生成估值数据包/交易数据包",
+        subtitle: "建议输出包 + manifest（文件清单、MD5、时间戳）用于下游幂等与审计。",
+        sections: [
+          { h:"输出包结构", badge:"输出", html:`<ul><li><code>VALUATION.zip</code> + <code>manifest.json</code></li><li><code>TRADES.zip</code> + <code>manifest.json</code></li></ul>` },
+          { h:"稳定性", badge:"稳定", html:`<ul><li>包内排序稳定</li><li>压缩参数固定</li></ul>` },
+          { h:"MD5", badge:"MD5", html:`<ul><li>包MD5用于上传判定；文件MD5用于内容追踪</li></ul>` },
+          { h:"解析规则", badge:"规则", html:`<ul><li>manifest包含：files[{name, md5, size, mtime}]</li></ul>` },
+          { h:"失败策略", badge:"失败", html:`<ul><li>失败重试；写到.tmp后rename</li></ul>` }
+        ]
+      },
+
+      pack_skip: {
+        title: "不打包：保持现有数据包",
+        subtitle: "无新增/无MD5变更则跳过打包，节省资源并避免重复触发。",
+        sections: [
+          { h:"条件", badge:"条件", html:`<ul><li>扫描结果与上轮manifest一致</li></ul>` },
+          { h:"输出", badge:"输出", html:`<ul><li>沿用上一轮数据包与manifest</li></ul>` },
+          { h:"注意", badge:"注意", html:`<ul><li>仍建议记录"跳过日志"用于审计</li></ul>` }
+        ]
+      },
+
+      upload_md5_decision: {
+        title: "上传策略判断：包MD5变更？",
+        subtitle: "若包MD5变更则重新上传；否则不上传。",
+        sections: [
+          { h:"判定", badge:"判定", html:`<ul><li>对比：本地包MD5 vs 上次已上传MD5</li></ul>` },
+          { h:"策略", badge:"策略", html:`<ul><li>变更：上传</li><li>无变更：跳过</li></ul>` },
+          { h:"幂等", badge:"幂等", html:`<ul><li>建议服务端也做MD5/版本判重</li></ul>` },
+          { h:"失败策略", badge:"失败", html:`<ul><li>上传失败指数退避重试；连续失败告警</li></ul>` }
+        ]
+      },
+
+      upload_to_sftp: {
+        title: "上传到 Wind.SFTP（每60s）",
+        subtitle: "建议：上传前校验包完整性；上传后写入ACK/marker文件；服务端落库记录。",
+        sections: [
+          { h:"上传目标", badge:"目标", html:`<ul><li>Wind.SFTP 指定目录（按Portfolio/日期/类型分层）</li></ul>` },
+          { h:"校验", badge:"校验", html:`<ul><li>上传前：包MD5、大小、manifest存在</li><li>上传后：远端md5或size校验（可选）</li></ul>` },
+          { h:"目录结构", badge:"目录", html:`<ul><li><code>/in/{Portfolio}/{YYYYMMDD}/</code></li><li>同日多次上传建议加版本号：<code>_v{n}</code></li></ul>` },
+          { h:"解析规则", badge:"规则", html:`<ul><li>上传完成写入<code>.done</code>标记，避免半包被读取</li></ul>` },
+          { h:"失败策略", badge:"失败", html:`<ul><li>网络失败重试；权限失败立即告警；保留失败记录</li></ul>` }
+        ]
+      },
+
+      upload_skip: {
+        title: "不上传：无变更则跳过",
+        subtitle: "包MD5未变更，跳过上传以减少SFTP负载。",
+        sections: [
+          { h:"条件", badge:"条件", html:`<ul><li>本地包MD5 == 上次已上传MD5</li></ul>` },
+          { h:"建议", badge:"建议", html:`<ul><li>仍记录"跳过"审计日志</li></ul>` }
+        ]
+      },
+
+      wind_sftp_to_ams: {
+        title: "Wind.SFTP → AMS（60s同步/推送）",
+        subtitle: "建议明确：拉取/推送模式、读取完成标记、重复包处理策略。",
+        sections: [
+          { h:"触发方式", badge:"触发", html:`<ul><li>每60s轮询远端目录或事件触发</li></ul>` },
+          { h:"读取原则", badge:"原则", html:`<ul><li>只读取存在<code>.done</code>标记的包</li><li>读取后移动到/archive或打标签</li></ul>` },
+          { h:"幂等", badge:"幂等", html:`<ul><li>包MD5/版本号判重；重复直接跳过</li></ul>` },
+          { h:"失败策略", badge:"失败", html:`<ul><li>落地失败重试；解析失败隔离；告警</li></ul>` }
+        ]
+      },
+
+      ams_ingest: {
+        title: "AMS 接收并解析入库（触发后续处理）",
+        subtitle: "建议补齐：落库表、解析批次号、核对口径、失败回滚与重放机制。",
+        sections: [
+          { h:"入库", badge:"入库", html:`<ul><li>生成<code>IngestBatchId</code>，记录包MD5/文件MD5/来源</li></ul>` },
+          { h:"解析", badge:"解析", html:`<ul><li>按manifest逐文件解析；字段映射；异常行隔离</li></ul>` },
+          { h:"核对", badge:"核对", html:`<ul><li>交易/资金/持仓/应计利息与托管口径一致性检查</li></ul>` },
+          { h:"失败策略", badge:"失败", html:`<ul><li>失败回滚批次；支持重放同一批次；幂等防重复入账</li></ul>` }
+        ]
+      }
+    };
+
+    // ====== Modal Rendering ======
+    const overlay = document.getElementById("overlay");
+    const modalTitle = document.getElementById("modalTitle");
+    const modalSub = document.getElementById("modalSub");
+    const modalBody = document.getElementById("modalBody");
+    const closeBtn = document.getElementById("closeBtn");
+
+    function escapeHtml(s){
+      return (s ?? "").replace(/[&<>"']/g, c => ({
+        "&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"
+      }[c]));
+    }
+
+    function renderNodeDoc(nodeKey){
+      const doc = NODE_DOCS[nodeKey];
+      if(!doc){
+        modalTitle.textContent = "未配置节点说明";
+        modalSub.textContent = `节点Key：${nodeKey}（可在 NODE_DOCS 中补充口径）`;
+        modalBody.innerHTML = `
+          <div class="box">
+            <h4>如何补齐？ <span class="badge">模板</span></h4>
+            <p>在脚本顶部的 <code>NODE_DOCS</code> 里增加该节点的 <b>title/subtitle/sections</b>。</p>
+            <div class="btnRow">
+              <button class="miniBtn" data-copy-template="1">复制模板到剪贴板</button>
+            </div>
+          </div>
+        `;
+        bindTemplateCopy(nodeKey);
+        return;
+      }
+
+      modalTitle.textContent = doc.title;
+      modalSub.textContent = doc.subtitle || "";
+
+      const sectionsHtml = (doc.sections || []).map(sec => `
+        <div class="box">
+          <h4>${escapeHtml(sec.h)} <span class="badge">${escapeHtml(sec.badge || "说明")}</span></h4>
+          ${sec.html || `<p>${escapeHtml(sec.text || "")}</p>`}
+        </div>
+      `).join("");
+
+      modalBody.innerHTML = `
+        <div class="grid">
+          ${sectionsHtml}
+        </div>
+        <div class="hr"></div>
+        <div class="box">
+          <h4>导出/复用 <span class="badge">一键复制</span></h4>
+          <p>将本节点口径复制为"可粘贴到SOP/设计文档"的Markdown片段。</p>
+          <div class="btnRow">
+            <button class="miniBtn" data-copy-md="1">复制Markdown</button>
+            <button class="miniBtn" data-copy-json="1">复制JSON配置</button>
+          </div>
+          <div class="toast">提示：JSON可直接用于后续"节点库"维护（例如放到配置中心/DB）。</div>
+        </div>
+      `;
+
+      bindCopyActions(nodeKey, doc);
+    }
+
+    function docToMarkdown(doc){
+      const lines = [];
+      lines.push(`### ${doc.title}`);
+      if(doc.subtitle) lines.push(`> ${doc.subtitle}`);
+      lines.push("");
+      for(const sec of (doc.sections||[])){
+        lines.push(`**${sec.h}（${sec.badge||"说明"}）**`);
+        // 尝试从html里提取纯文本（简单处理：移除标签）
+        const html = sec.html || "";
+        const text = html
+          .replace(/<br\s*\/?>/gi, "\n")
+          .replace(/<\/li>/gi, "\n")
+          .replace(/<li>/gi, "- ")
+          .replace(/<\/?[^>]+>/g, "")
+          .replace(/\n{3,}/g, "\n\n")
+          .trim();
+        lines.push(text ? text : (sec.text||""));
+        lines.push("");
+      }
+      return lines.join("\n").trim() + "\n";
+    }
+
+    function bindCopyActions(nodeKey, doc){
+      const btnMd = modalBody.querySelector("[data-copy-md]");
+      const btnJson = modalBody.querySelector("[data-copy-json]");
+      if(btnMd){
+        btnMd.addEventListener("click", async () => {
+          const md = docToMarkdown(doc);
+          await navigator.clipboard.writeText(md);
+          btnMd.textContent = "已复制 ✅";
+          setTimeout(()=>btnMd.textContent="复制Markdown", 1200);
+        });
+      }
+      if(btnJson){
+        btnJson.addEventListener("click", async () => {
+          const json = JSON.stringify({ [nodeKey]: doc }, null, 2);
+          await navigator.clipboard.writeText(json);
+          btnJson.textContent = "已复制 ✅";
+          setTimeout(()=>btnJson.textContent="复制JSON配置", 1200);
+        });
+      }
+    }
+
+    function bindTemplateCopy(nodeKey){
+      const btn = modalBody.querySelector("[data-copy-template]");
+      if(!btn) return;
+      btn.addEventListener("click", async () => {
+        const template = {
+          [nodeKey]: {
+            title: "这里填节点标题",
+            subtitle: "这里填节点说明（可选）",
+            sections: [
+              { h: "文件命名", badge: "文件命名", html: "<ul><li>...</li></ul>" },
+              { h: "字段清单", badge: "字段清单", html: "<ul><li>...</li></ul>" },
+              { h: "落地目录", badge: "落地目录", html: "<ul><li>...</li></ul>" },
+              { h: "解析规则", badge: "解析规则", html: "<ul><li>...</li></ul>" },
+              { h: "失败重试策略", badge: "失败策略", html: "<ul><li>...</li></ul>" }
+            ]
+          }
+        };
+        await navigator.clipboard.writeText(JSON.stringify(template, null, 2));
+        btn.textContent = "已复制 ✅";
+        setTimeout(()=>btn.textContent="复制模板到剪贴板", 1200);
+      });
+    }
+
+    // ====== Highlight handling ======
+    const allNodeEls = Array.from(document.querySelectorAll("[data-node]"));
+    function setActiveNode(nodeKey){
+      allNodeEls.forEach(el => {
+        const key = el.getAttribute("data-node");
+        if(key === nodeKey){
+          el.classList.add("is-active");
+          el.classList.remove("is-dim");
+        }else{
+          el.classList.remove("is-active");
+          el.classList.add("is-dim");
+        }
+      });
+    }
+    function clearActiveNode(){
+      allNodeEls.forEach(el => {
+        el.classList.remove("is-active","is-dim");
+      });
+    }
+
+    // ====== Open/Close Modal ======
+    function openModal(nodeKey){
+      setActiveNode(nodeKey);
+      renderNodeDoc(nodeKey);
+      overlay.classList.add("show");
+      overlay.setAttribute("aria-hidden","false");
+    }
+    function closeModal(){
+      overlay.classList.remove("show");
+      overlay.setAttribute("aria-hidden","true");
+      clearActiveNode();
+    }
+
+    // Bind node clicks
+    allNodeEls.forEach(el => {
+      el.addEventListener("click", () => {
+        const key = el.getAttribute("data-node");
+        openModal(key);
+      });
+    });
+
+    // Close handlers
+    closeBtn.addEventListener("click", closeModal);
+    overlay.addEventListener("click", (e) => {
+      // 点击遮罩关闭（点击modal内部不关闭）
+      if(e.target === overlay) closeModal();
+    });
+    window.addEventListener("keydown", (e) => {
+      if(e.key === "Escape") closeModal();
+    });
+  </script>
+</body>
+</html>
