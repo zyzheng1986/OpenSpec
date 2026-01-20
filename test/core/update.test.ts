@@ -880,27 +880,47 @@ Old body
   });
 
   it('should update multiple AI tool files if present', async () => {
-    // TODO: When additional configurators are added (Cursor, Aider, etc.),
-    // enhance this test to create multiple AI tool files and verify
-    // that all existing files are updated in a single operation.
-    // For now, we test with just CLAUDE.md.
+    // Create multiple AI tool files to verify they all get updated in a single operation
     const claudePath = path.join(testDir, 'CLAUDE.md');
+    const clinePath = path.join(testDir, 'CLINE.md');
+    const codebuddyPath = path.join(testDir, 'CODEBUDDY.md');
+
     await fs.mkdir(path.dirname(claudePath), { recursive: true });
     await fs.writeFile(
       claudePath,
-      '<!-- OPENSPEC:START -->\nOld\n<!-- OPENSPEC:END -->'
+      '<!-- OPENSPEC:START -->\nOld Claude content\n<!-- OPENSPEC:END -->'
+    );
+    await fs.writeFile(
+      clinePath,
+      '<!-- OPENSPEC:START -->\nOld Cline content\n<!-- OPENSPEC:END -->'
+    );
+    await fs.writeFile(
+      codebuddyPath,
+      '<!-- OPENSPEC:START -->\nOld CodeBuddy content\n<!-- OPENSPEC:END -->'
     );
 
     const consoleSpy = vi.spyOn(console, 'log');
     await updateCommand.execute(testDir);
 
-    // Should report updating with new format
+    // Verify all three files were updated
+    const claudeContent = await fs.readFile(claudePath, 'utf-8');
+    const clineContent = await fs.readFile(clinePath, 'utf-8');
+    const codebuddyContent = await fs.readFile(codebuddyPath, 'utf-8');
+
+    expect(claudeContent).toContain('@/openspec/AGENTS.md');
+    expect(claudeContent).not.toContain('Old Claude content');
+    expect(clineContent).toContain('@/openspec/AGENTS.md');
+    expect(clineContent).not.toContain('Old Cline content');
+    expect(codebuddyContent).toContain('@/openspec/AGENTS.md');
+    expect(codebuddyContent).not.toContain('Old CodeBuddy content');
+
+    // Should report updating all files in a single operation
     const [logMessage] = consoleSpy.mock.calls[0];
     expect(logMessage).toContain(
       'Updated OpenSpec instructions (openspec/AGENTS.md'
     );
     expect(logMessage).toContain('AGENTS.md (created)');
-    expect(logMessage).toContain('Updated AI tool files: CLAUDE.md');
+    expect(logMessage).toContain('Updated AI tool files: CLAUDE.md, CLINE.md, CODEBUDDY.md');
     consoleSpy.mockRestore();
   });
 
